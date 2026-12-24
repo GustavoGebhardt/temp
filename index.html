@@ -19,6 +19,17 @@
   .big { font-weight:400; font-style:italic; font-size:clamp(2rem,8vw,3.2rem); line-height:1.15; }
   .cue { font-size:1rem; color:var(--soft); }
 
+  /* ---------- tranca ---------- */
+  #lock { min-height:100svh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1.4rem; padding:2rem; text-align:center; }
+  #lock svg { transition:transform .6s; }
+  #lock input { font:1.5rem var(--serif); text-align:center; color:var(--ink); background:none; border:0; border-bottom:1px solid var(--soft); border-radius:0; width:min(100%,280px); padding:.4rem; }
+  #lock button { font:1.1rem var(--serif); color:var(--bg); background:var(--wax); border:0; border-radius:99px; padding:.6rem 2rem; cursor:pointer; }
+  #lock input:focus-visible, #lock button:focus-visible { outline:2px solid var(--wax); outline-offset:3px; }
+  #erro { min-height:1.5em; color:var(--wax); font-style:italic; }
+  #lock.shake form { animation:shake .4s; }
+  @keyframes shake { 25% { transform:translateX(-10px); } 75% { transform:translateX(10px); } }
+  [hidden] { display:none !important; }
+
   /* ---------- carta ---------- */
   #letter { min-height:100svh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2rem; padding:6vh 1rem 2rem; overflow:hidden; }
   .holder { position:relative; width:min(100%,520px); }
@@ -65,12 +76,27 @@
   @media (prefers-reduced-motion:reduce) {
     .track { height:auto; --p:1 !important; }
     .pin { position:static; height:auto; min-height:100svh; }
+    #lock.shake form { animation:none; }
     .reveal { opacity:1; transform:none; transition:none; }
   }
 </style>
 </head>
 <body>
 
+<main id="lock">
+  <svg width="44" height="56" viewBox="0 0 44 56" fill="none" stroke="#8e1f22" stroke-width="2" aria-hidden="true">
+    <rect x="3" y="24" width="38" height="29" rx="4"/><path d="M11 24V15a11 11 0 0 1 22 0v9"/><circle cx="22" cy="37" r="3"/><path d="M22 40v5"/>
+  </svg>
+  <h1 class="big">Essa carta está trancada</h1>
+  <p class="cue">decifre o código para abrir</p>
+  <form id="form">
+    <input id="senha" aria-label="Senha" placeholder="senha" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+    <p id="erro" role="alert"></p>
+    <button>abrir</button>
+  </form>
+</main>
+
+<div id="content" hidden>
 <main id="letter">
   <div class="holder folded" id="holder">
     <article class="sheet" id="sheet">
@@ -121,9 +147,12 @@
   </div>
 </section>
 
+</div>
+
 <script>
 // ===== Edite só aqui =====
 const TEXTO = {
+  senha: "mon amour",   // maiúsculas, espaços e acentos são ignorados
   saudacao: "Meu amor,",
   mensagem: `Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
 
@@ -191,10 +220,6 @@ function desdobrar() {
   abrir(baixo, 180, 1, 1200);
   abrir(cima, -180, 2, 1850).finished.then(() => { holder.classList.remove("folded"); fold.remove(); });
 }
-// espera a letra manuscrita carregar para medir a folha (sem travar se a fonte falhar)
-Promise.race([document.fonts.load('1em "La Belle Aurore"').then(() => document.fonts.ready), new Promise(r => setTimeout(r, 1500))])
-  .then(desdobrar, desdobrar);
-
 const observer = new IntersectionObserver(entries => {
   for (const { isIntersecting, target } of entries) {
     if (!isIntersecting) continue;
@@ -214,7 +239,25 @@ function rolar() {
 }
 addEventListener("scroll", rolar, { passive: true });
 addEventListener("resize", rolar);
-rolar();
+
+// tranca: é um enigma, não uma proteção (a senha está no código da página)
+const limpar = t => t.normalize("NFD").toLowerCase().replace(/[^a-z]/g, "");
+$("form").addEventListener("submit", e => {
+  e.preventDefault();
+  if (limpar($("senha").value) !== limpar(TEXTO.senha)) {
+    $("erro").textContent = "ainda não… tente de novo";
+    $("lock").classList.remove("shake"); $("lock").offsetWidth; $("lock").classList.add("shake");
+    return;
+  }
+  $("senha").blur();
+  $("lock").hidden = true;
+  $("content").hidden = false;
+  scrollTo(0, 0);
+  rolar();
+  // espera a letra manuscrita carregar para medir a folha (sem travar se a fonte falhar)
+  Promise.race([document.fonts.load('1em "La Belle Aurore"').then(() => document.fonts.ready), new Promise(r => setTimeout(r, 1500))])
+    .then(desdobrar, desdobrar);
+});
 </script>
 </body>
 </html>
